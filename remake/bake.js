@@ -6,7 +6,6 @@ const ns = (x, y) => { const a = Math.floor(x), b = Math.floor(y), f = t => t * 
 const strip = (L, w, h) => { const P = new Pix(w * L.length, h); L.forEach((p, i) => P.put(p, i * w, 0)); return P; };
 // 人物：每人 9 格（下、左、上 × 站・跨・跨）
 { const ks = Object.keys(H.LOOK), P = new Pix(16 * 9, 25 * ks.length); ks.forEach((k, j) => ['d', 'l', 'u'].forEach((d, i) => [0, 1, 2].forEach(f => P.put(H.person(H.LOOK[k], d, f), (i * 3 + f) * 16, j * 25)))); save('people', P, { ks }); }
-{ const h = require('./hero'), L = h.frames(), c = 10, P = new Pix(h.CW * c, h.CH * Math.ceil(L.length / c)); L.forEach((f, i) => P.put(f, i % c * h.CW, (i / c | 0) * h.CH)); save('hero', P, { w: h.CW, h: h.CH, c, ox: h.OX, oy: h.OY, a: h.A }); }
 for (const k in M) { const L = ['idle0', 'idle1', 'wind', 'atk', 'hurt'].concat(k === 'golem' ? ['smash'] : []).map(M[k]); save(k, strip(L, L[0].w, L[0].h), { w: L[0].w, h: L[0].h, c: L.length, ox: L[0].w / 2, oy: L[0].h - 3 }); }
 /* ---------- 場景物件 ---------- */
 const G = ['#2c6a3c', '#40904a', '#5cb858', '#90dc70'], BR = ['#4c2c24', '#7c4c30', '#a87444'], o = { line: LN };
