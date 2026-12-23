@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>主角模型檢視</title>
+<meta name="claude:search" content="曙光冒險的主角模型檢視頁。上面是原本的三視圖，下面是照圖做出來、會動的模型，正面、側面、背面同時對照。可以換男生女生、換動作，也可以單獨放大用手指轉。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--ink:#26120e;--sky:#59b7e6;--grass:#7fcb5c;--sun:#ffd34f;--paper:#fefefe}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:16px/1.5 "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+nav{display:flex;flex-wrap:wrap;gap:8px 14px;padding:12px max(16px,4vw);justify-content:center}
+.g{display:flex;border:3px solid var(--ink);border-radius:14px;overflow:hidden;background:#fff}
+button{font:600 16px/1 inherit;font-family:inherit;min-height:44px;padding:0 13px;border:0;background:none;color:var(--ink);cursor:pointer}
+button+button{border-left:2px solid #26120e2e}
+button[aria-pressed=true]{background:var(--sun)}
+button:focus-visible{outline:3px solid #1a5fd0;outline-offset:-4px}
+</style>
+<nav><div class="g" id="who" role="group" aria-label="角色"><button data-v="boy">男生</button><button data-v="girl">女生</button></div>
+<div class="g" id="mode" role="group" aria-label="看法"><button data-v="three">三面對照</button><button data-v="one">單獨轉動</button></div>
+<div class="g" id="act" role="group" aria-label="動作"><button data-v="stand">站立</button><button data-v="walk">走路</button><button data-v="run">跑步</button><button data-v="jump">跳</button><button data-v="wave">揮手</button></div></nav>
+<style>
+main{flex:1;min-height:420px;display:flex;flex-direction:column;background:var(--paper);border-top:3px solid var(--ink)}
+figure{margin:0;position:relative;flex:1;min-height:0;overflow:hidden}
+figure+figure{border-top:3px dashed #26120e40}
+figcaption{position:absolute;left:max(12px,3vw);top:8px;font-weight:700;font-size:15px;background:var(--sun);padding:1px 10px;border-radius:8px;z-index:1}
+figure img{position:absolute;inset:0;margin:auto;width:100%;height:100%;object-fit:contain}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.one #src{display:none}.one #mdl{background:linear-gradient(var(--sky) 0 68%,var(--grass) 68%);touch-action:pan-y;cursor:grab}
+#tip{position:absolute;inset:auto 0 10px;text-align:center;font-weight:600;font-size:15px;display:none}.one #tip{display:block}
+#err{padding:20px;text-align:center}
+</style>
+<main id="main"><figure id="src"><figcaption>你的原圖</figcaption><img id="sheet" alt="原本的三視圖：正面、側面、背面" src="boy_sheet.jpg"></figure>
+<figure id="mdl"><figcaption>模型</figcaption><canvas id="c" aria-label="會動的模型"></canvas><div id="tip">左右拖曳可以轉</div></figure></main>
+<script src="model.js"></script><script src="rig3d.js"></script>
+<script>{
+const $ = i => document.getElementById(i), cv = $('c'), st = { who: 'boy', mode: 'three', act: 'walk' }; let yaw = .0, t0 = performance.now(), drag = null, rig = null;
+const gl = cv.getContext('webgl', { antialias: true, premultipliedAlpha: true, alpha: true }); if (gl && gl.getExtension('OES_standard_derivatives')) rig = new Rig3D(gl, ''); else $('mdl').insertAdjacentHTML('beforeend', '<p id="err">這個瀏覽器不支援 3D 顯示。</p>');
+const show = () => { for (const k in st) for (const b of $(k).children) b.setAttribute('aria-pressed', b.dataset.v === st[k]); $('main').className = st.mode; $('sheet').src = st.who + '_sheet.jpg'; if (rig) rig.load(st.who); };
+for (const k in st) $(k).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st[k] = b.dataset.v; if (k === 'act') t0 = performance.now(); show(); });
+cv.addEventListener('pointerdown', e => { if (st.mode === 'one') { drag = e.clientX; cv.setPointerCapture(e.pointerId); } }); cv.addEventListener('pointermove', e => { if (drag !== null) { yaw += (e.clientX - drag) * .012; drag = e.clientX; } }); for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { drag = null; });
+// 放開手後，轉到最近的正面／側面／背面
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches; addEventListener('keydown', e => { if (e.key === 'ArrowLeft') yaw -= Math.PI / 2; if (e.key === 'ArrowRight') yaw += Math.PI / 2; });
+function frame(now) { requestAnimationFrame(frame); if (!rig || !rig.m[st.who] || !rig.m[st.who].t) return; const d = Math.min(3, devicePixelRatio || 1), W = Math.round(cv.clientWidth * d), H = Math.round(cv.clientHeight * d); if (!W || !H) return; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; } const t = still ? .2 : (now - t0) / 1000, q = ACT[st.act](t); q.shut = !still && now % 3400 > 3270; gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  if (drag === null) { const n = Math.round(yaw / (Math.PI / 2)) * Math.PI / 2; yaw += (n - yaw) * .14; if (Math.abs(n - yaw) < .003) yaw = n; }
+  if (st.mode === 'three') { const s = Math.min(W / 1774, H / 887), ox = (W - 1774 * s) / 2, oy = (H - 887 * s) / 2 + 858 * s, X = st.who === 'boy' ? [304.5, 889, 1462] : [297, 882, 1457]; [0, Math.PI / 2, Math.PI].forEach((a, i) => { gl.clear(gl.DEPTH_BUFFER_BIT); rig.draw(st.who, q, { x: ox + X[i] * s, y: oy, s, yaw: a }, W, H); }); }
+  else { const s = Math.min(W / 620, H / 1130); rig.draw(st.who, q, { x: W / 2, y: H * .5 + 480 * s, s, yaw }, W, H); } }
+show(); requestAnimationFrame(frame); }</script></body></html>
