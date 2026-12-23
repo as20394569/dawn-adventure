@@ -1,7 +1,8 @@
 """把玩家給的三視圖切成紙娃娃部件，並做出三套衣服、兩把劍、背包。
-輸出 ../out/doll.png（所有部件拼在一起）、../out/doll.js（位置、關節）。座標都是原圖像素。"""
+手、腳、身體各是一整片，遊戲裡沿著骨頭彎曲（doll.js），站著不動時就跟原圖一樣。
+輸出 ../out/doll.png、doll_s.png（地圖用，外框加粗）、../out/doll.js（位置）。座標都是原圖像素。"""
 import cv2, numpy as np, json, os
-D = os.path.dirname(os.path.abspath(__file__)); LN = (32, 20, 36)  # BGR 描邊
+D = os.path.dirname(os.path.abspath(__file__)); LN = (10, 14, 38)  # BGR 描邊
 SH = (242, 247, 253); GR = (166, 162, 161); SK = (160, 206, 252)     # 衣服白、短褲灰、皮膚
 A4 = 4
 def poly(shape, P):
@@ -42,43 +43,15 @@ def recolor(p, mask, base, dark, mid, light):
 B = lambda s: tuple(int(s[i:i + 2], 16) for i in (5, 3, 1))
 out = {}; meta = {}
 def emit(name, p, pv, tip=None):
-    n, l, st, _ = cv2.connectedComponentsWithStats((p.a > .25).astype(np.uint8)); big = max(q[4] for q in st[1:]); keep = np.isin(l, [i for i in range(1, n) if st[i][4] > big * .06]).astype(np.uint8)
+    n, l, st, _ = cv2.connectedComponentsWithStats((p.a > .25).astype(np.uint8)); big = max(q[4] for q in st[1:]); keep = np.isin(l, [i for i in range(1, n) if st[i][4] > big * (.3 if 'torso' in name else .02)]).astype(np.uint8)
     p = p.copy(); p.a = p.a * cv2.dilate(keep, np.ones((5, 5), np.uint8)); out[name] = (p, pv, tip)
 
 EL = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n * 2 + 1, n * 2 + 1))
-aa = lambda m, s=2.2: np.clip((cv2.GaussianBlur(m.astype(np.float32), (0, 0), s) - .5) * 2.2 + .5, 0, 1)
-def limb(name, p, pv, tip):
-    sil = cv2.morphologyEx((p.a > .5).astype(np.uint8), cv2.MORPH_CLOSE, EL(4)); core = aa(aa(cv2.erode(sil, EL(5)), 4) > .5, 1.2); edge = cv2.erode(sil, EL(12)) == 0
-    dark = ((p.c.mean(2) < 125) & edge) | (p.a < .9); x0, y0 = int(pv[0]) - 130, max(0, int(pv[1]) - 90); sl = (slice(y0, y0 + 260), slice(max(0, x0), x0 + 260)); c8 = np.clip(p.c, 0, 255).astype(np.uint8)
-    col = c8.copy(); col[sl] = cv2.inpaint(c8[sl], cv2.dilate((dark & (cv2.dilate(sil, EL(4)) > 0)).astype(np.uint8), EL(1))[sl], 4, cv2.INPAINT_TELEA); q = Pic(*p.a.shape); q.over(col.astype(np.float32), core); emit(name, q, pv, tip)
-    o = Pic(*p.a.shape); o.over(LN, aa(cv2.dilate((core > .5).astype(np.uint8), EL(6)), 1.4)); emit(name + '.o', o, pv, tip)
-def fist(p, v, tip, y0=580):  # 握拳的手
-    p = p.copy(); H = p.a.shape[0]; p.a = p.a * (np.arange(H)[:, None] < y0); x, y = tip; y -= 8; p.fill([(x - 14, y0 - 12), (x + 14, y0 - 12), (x + 17, y), (x - 17, y)], SK); return p.fill(smooth([(x - 27, y - 6), (x - 16, y - 24), (x + 12, y - 25), (x + 27, y - 8), (x + 25, y + 16), (x + 8, y + 27), (x - 16, y + 24), (x - 28, y + 10)]), SK).line(smo([(x - 9, y + 2), (x - 9, y + 13)]), 4, B('#c07850')).line(smo([(x + 3, y + 3), (x + 3, y + 14)]), 4, B('#c07850'))
-LIMB = ('armU', 'armL', 'legU', 'legL')
+C3 = lambda v: B(v)
 for who, f, dF, dS, dB in (('boy', 'boy_src.png', 0, 0, 0), ('girl', 'girl_src.png', -6, -7, -4)):
     C, A = load(f); H, W = A.shape; new = lambda: Pic(H, W)
-    def cut(P, only=None): m = poly((H, W), P) * A; m = m * only if only is not None else m; return new().over(C, m)
-    sh = lambda P, dx: [(x + dx, y) for x, y in P]
-    part = {}
-    for v, dx, da in (('f', dF, 0), ('b', dB + 1159, -5)):
-        S = lambda P: sh(P, dx); SA = lambda P: sh(P, dx + da)
-        p = new().circ((250 + dx + da * .5, 409), 28, SH); p.over(C, poly((H, W), SA([(262, 374), (246, 380), (228, 392), (202, 446), (202, 470), (186, 500), (186, 514), (247, 514), (249, 470), (262, 466), (268, 420)])) * A); part['armU_' + v] = (p, (250 + dx + da * .5, 406), (221 + dx + da, 502))
-        p = new().circ((221 + dx + da, 502), 24, SK).over(C, poly((H, W), SA([(182, 494), (244, 494), (241, 530), (228, 560), (229, 648), (172, 648), (172, 560)])) * A); part['armL_' + v] = (p, (221 + dx + da, 502), (203 + dx + da, 607))
-        p = cut(S([(262, 374), (246, 383), (250, 420), (257, 470), (253, 505), (240, 545), (240, 561), (369, 561), (369, 545), (357, 505), (353, 470), (360, 420), (364, 383), (348, 374)])); p.line(S([(246, 384), (251, 425), (257, 470)])).line(S([(364, 384), (359, 425), (353, 470)])); part['torso_' + v] = (p, (304.5 + dx, 556), (304.5 + dx, 378))
-        p = new().fill(S([(246, 556), (364, 556), (374, 604), (236, 604)]), GR); q = poly((H, W), S([(238, 560), (372, 560), (386, 612), (224, 612)])) * A; p.over(C, q); part['pelvis_' + v] = (p, (304.5 + dx, 556), None)
-        p = new().circ((264 + dx, 703), 24, SK).fill(S([(246, 552), (305, 552), (305, 600), (240, 600)]), GR); p.over(C, poly((H, W), S([(238, 553), (306, 553), (306, 664), (296, 669), (293, 704), (236, 704), (236, 669), (220, 662)])) * A); part['legU_' + v] = (p, (270 + dx, 575), (264 + dx, 703))
-        p = new().circ((264 + dx, 703), 24, SK).over(C, poly((H, W), S([(234, 700), (294, 700), (291, 803), (234, 803)])) * A); part['legL_' + v] = (p, (264 + dx, 703), (263 + dx, 797))
-        p = cut(S([(218, 789), (294, 789), (294, 862), (218, 862)])); part['foot_' + v] = (p, (263 + dx, 797), None)
-        part['neck_' + v] = (new().shape(S([(285, 340), (324, 340), (326, 392), (283, 392)]), SK, 5), (304.5 + dx, 380), None)
-    # 側面（臉朝右）：手臂擋住的地方補起來
-    S = lambda P: sh(P, dS); sk_ = skinny(C).astype(np.uint8); near = cv2.dilate(sk_, np.ones((13, 13), np.uint8)); dark = C.mean(2) < 120; skinP = ((sk_ > 0) | (dark & (near > 0))).astype(np.float32)
-    armP = S([(866, 372), (846, 392), (843, 462), (850, 474), (850, 530), (852, 600), (880, 650), (918, 650), (916, 600), (900, 550), (906, 470), (914, 464), (912, 420), (902, 385), (890, 374)])
-    p = new().circ((881 + dS, 408), 31, SH).over(C, poly((H, W), S([(866, 374), (850, 392), (844, 458), (851, 470), (852, 530), (898, 530), (900, 470), (912, 464), (912, 425), (902, 390), (888, 376)])) * A); part['armU_s'] = (p, (881 + dS, 406), (875 + dS, 522))
-    p = new().circ((875 + dS, 522), 24, SK).over(C, poly((H, W), S([(850, 514), (900, 514), (902, 560), (916, 600), (916, 650), (876, 650), (852, 600)])) * A * skinP); part['armL_s'] = (p, (875 + dS, 522), (885 + dS, 612))
-    T = S([(868, 376), (852, 396), (847, 450), (849, 505), (836, 543), (838, 555), (941, 555), (942, 543), (934, 480), (929, 420), (914, 386), (900, 376)]); arm = cv2.dilate(poly((H, W), armP), np.ones((5, 5), np.uint8)); p = new().shape(smooth(T), SH, 5); p.over(C, poly((H, W), S([(862, 370), (835, 545), (835, 561), (946, 561), (946, 540), (930, 400), (905, 370)])) * A * (1 - arm)); part['torso_s'] = (p, (889 + dS, 556), (889 + dS, 378))
-    L = S([(839, 553), (940, 553), (939, 610), (934, 661), (836, 661), (836, 610)]); p = new().circ((878 + dS, 703), 26, SK).over(C, poly((H, W), S([(850, 655), (914, 655), (912, 704), (840, 704)])) * A); p.shape(L, GR, 5); p.over(C, poly((H, W), S([(832, 556), (945, 556), (945, 668), (830, 668)])) * A * (1 - arm)); part['legU_s'] = (p, (888 + dS, 575), (878 + dS, 703))
-    p = new().circ((878 + dS, 703), 26, SK).over(C, poly((H, W), S([(834, 700), (914, 700), (900, 803), (836, 803)])) * A); part['legL_s'] = (p, (878 + dS, 703), (868 + dS, 797)); part['foot_s'] = (cut(S([(834, 789), (900, 789), (956, 830), (956, 862), (834, 862)])), (868 + dS, 797), None)
-    p = new().fill(S([(842, 556), (938, 556), (937, 600), (840, 600)]), GR); part['pelvis_s'] = (p, (889 + dS, 556), None); part['neck_s'] = (new().shape(S([(868, 330), (908, 330), (906, 394), (870, 394)]), SK, 5), (889 + dS, 380), None)
+    def cut(P): return new().over(C, poly((H, W), P) * A)
+    sh = lambda P, dx: [(x + dx, y) for x, y in P]; part = {}
     # 頭
     hd = {'f': (cut([(0, 0), (590, 0), (590, 374), (0, 374)]), 304.5 + dF), 's': (cut([(600, 0), (1180, 0), (1180, 368), (600, 368)]), 889 + dS), 'b': (cut([(1200, 0), (W, 0), (W, 374), (1200, 374)]), 1463.5 + dB)}
     if who == 'girl':
@@ -101,46 +74,60 @@ for who, f, dF, dS, dB in (('boy', 'boy_src.png', 0, 0, 0), ('girl', 'girl_src.p
         bang = poly((H, W), [(200, 200), (410, 200), (410, 262), (200, 262)]) * A; dk = (C.mean(2) < 112).astype(np.float32); p.over(C, bang * cv2.GaussianBlur(dk, (3, 3), 0) * (np.arange(H)[:, None] < 262)); part[nm + '_f'] = (p, (hd['f'][1], 366), None)
     for k in [k for k in part if k.split('_')[0] in ('head', 'tail', 'neck', 'happy', 'shut')]: p, pv, tip = part.pop(k); emit(f'{who}.{k}', p, pv, tip)
     if who == 'girl': continue   # 身體兩人共用（同一套比例），只換頭
-    # ---------- 衣服 ----------
-    ys = np.arange(H, dtype=np.float32)[:, None] * np.ones((1, W), np.float32); smat = lambda p: skinny(p.c).astype(np.float32); blur = lambda m: cv2.GaussianBlur(m.astype(np.float32), (3, 3), 0)
-    ALL = np.ones((H, W), np.float32)
-    put = lambda kn, k, p, pv, tip: limb(f'{kn}.{k}', fist(p, k[-1], (pv[0] + tip[0] - pv[0], tip[1])) if k.startswith('armL') else p, pv, tip) if k.split('_')[0] in LIMB else emit(f'{kn}.{k}', p, pv, tip)
-    for k, (p, pv, tip) in part.items(): put('base', k, p, pv, tip)
-    KIT = {'uni': dict(top=('#202a5e', '#34468c', '#5674c4'), sleeve=('#202a5e', '#34468c', '#5674c4'), long=1, pants=('#363a54', '#545a78', '#7c84a2'), shoe=('#3e2418', '#6a4028', '#9a6640')),
-           'leather': dict(top=('#6a3820', '#a4602f', '#d08c4c'), sleeve=('#b0a488', '#e4d8b8', '#fff8e0'), long=0, pants=('#2c4038', '#48665a', '#6c9080'), shoe=('#3a2018', '#603820', '#8c5a34'))}
+    ys = np.arange(H, dtype=np.float32)[:, None] * np.ones((1, W), np.float32); xs = np.arange(W, dtype=np.float32)[None] * np.ones((H, 1), np.float32); blur = lambda m: cv2.GaussianBlur(m.astype(np.float32), (3, 3), 0); SKL = B('#c07850')
+    L = {}; GR = tuple(np.median(C[580:640, 262:282].reshape(-1, 3), 0))
+    def fist(p, x, y0, wl, wr, y):  # 握拳：手腕 y0 以下換掉
+        p = p.copy(); p.erase((ys > y0).astype(np.float32)); p.shape(smooth([(x - 23, y - 8), (x - 14, y - 25), (x + 12, y - 25), (x + 23, y - 10), (x + 23, y + 9), (x + 10, y + 23), (x - 12, y + 23), (x - 24, y + 9)]), SK, 6); p.fill([(wl + 4, y0 - 12), (wr - 4, y0 - 12), (x + 13, y - 12), (x - 13, y - 12)], SK)
+        for a in (-10, 0, 10): p.line(smo([(x + a, y + 6), (x + a - 1, y + 16)]), 4, SKL)
+        return p.line(smo([(x - 16, y + 3), (x, y - 2), (x + 15, y + 2)]), 4, SKL)
+    for v, dx, cx, da in (('f', 0, 304.5, 0), ('b', 1155, 1462.5, 0)):
+        mir = lambda P: P + [(2 * cx - x, y) for x, y in P[::-1]]; q = lambda P: sh(P, dx)
+        TL = q([(284, 366), (283, 374), (273, 373), (258, 380), (241, 391), (246, 404), (250, 420), (254, 438), (252, 470), (247, 500), (236, 518), (242, 530), (234, 551), (250, 559), (275, 562)]); RX = (356, 357, 357, 359, 363, 366, 367, 371) if v == 'f' else (1513, 1514, 1514, 1516, 1520, 1524, 1525, 1529); T = TL + [(2 * cx - x, y) for x, y in TL[::-1] if y > 552 or y < 440]; k = len(TL) + sum(y > 552 for _, y in TL); T = T[:k] + [(x, y) for x, y in zip(RX, (460, 472, 484, 496, 508, 520, 532, 548))][::-1] + T[k:]
+        L['torso_' + v] = cut(T); tm = poly((H, W), T)
+        cap = q([(250, 394), (263, 397), (271, 409), (271, 428), (265, 450), (258, 468)]); p = new().fill(q([(246, 396), (232, 420), (220, 448), (236, 459)]) + cap[::-1], SH)
+        p.over(C, poly((H, W), q([(251, 384), (241, 388), (170, 440), (170, 660), (232, 660), (232, 570), (243, 520), (252, 470), (258, 470), (257, 440), (253, 420), (252, 398)])) * A * ((xs < 225 + dx) | (ys < 556)) * (1 - tm * (ys > 441))); p.line(smo(cap), 6)
+        L['arm_' + v] = p; w = (191, 219) if v == 'f' else (1345, 1374); L['armF_' + v] = fist(p, sum(w) / 2 - 1, 563, w[0], w[1], 588)
+        lx = 0 if v == 'f' else 1158; q2 = lambda P: sh(P, lx); p = new().over(C, poly((H, W), q2([(200, 552), (304.5, 552), (304.5, 870), (200, 870)])) * A); p.erase(1 - np.clip(ys - 566, 0, 1)); p.erase(poly((H, W), q2([(176, 540), (236, 540), (222, 660), (176, 660)])))
+        p.fill(q2([(246, 528), (304.5, 528), (304.5, 568), (243, 568)]), GR); p.line(q2([(247, 528), (245, 552), (242, 568)]), 4); p.line(q2([(302, 606), (301, 630), (300, 654)]), 5); L['leg_' + v] = p
+    # 側面：手擋住的地方補起來
+    AP = [(852, 467), (849, 440), (852, 412), (861, 397), (879, 387), (897, 397), (906, 412), (909, 440), (910, 465), (897, 470), (897, 500), (895, 520), (892, 545), (892, 561), (902, 574), (910, 588), (912, 606), (908, 619), (903, 620), (903, 634), (896, 645), (886, 647), (875, 642), (865, 634), (857, 620), (853, 600), (855, 580), (857, 564), (855, 545), (852, 520), (851, 500), (855, 470)]
+    am = poly((H, W), AP); L['arm_s'] = new().over(C, cv2.erode(am, EL(2)) * A); L['armF_s'] = fist(L['arm_s'], 878, 566, 858, 893, 592)
+    T = [(866, 366), (912, 366), (922, 384), (936, 420), (942, 500), (950, 546), (940, 557), (889, 561), (842, 556), (830, 549), (838, 500), (842, 470), (842, 400), (856, 372)]; p = new().over(C, poly((H, W), T) * A); hole = cv2.dilate(am, EL(4)); hole = hole * (ys < 548) * (xs > 852) * (1 - ((xs < 858) & (ys > 470) & (ys < 548) & (C.mean(2) < 90)))
+    sil = poly((H, W), smooth([(866, 384), (853, 405), (849, 440), (852, 478), (845, 503), (848, 516), (840, 540), (840, 547), (889, 552), (938, 546), (936, 520), (931, 470), (927, 430), (912, 390)])); p.over(SH, hole * sil); p.over(SH, sil * am); p.line(smo([(850, 552), (872, 554.5), (898, 555.5)]), 6); L['torso_s'] = p
+    p = new().over(C, poly((H, W), [(826, 556), (948, 556), (945, 668), (960, 800), (960, 870), (826, 870)]) * A); g = cv2.dilate(am, EL(9)) * (ys < 654) * poly((H, W), [(843, 540), (936, 540), (931, 657), (842, 657)]); p.over(GR, g); p.erase(1 - np.clip(ys - 566, 0, 1)); p.fill([(841, 528), (938, 528), (938, 568), (838, 568)], GR); p.line([(842, 528), (839, 550), (837, 568)], 4); p.line([(937, 528), (939, 550), (939, 568)], 4); L['leg_s'] = p
+    for v, cx in (('f', 304.5), ('b', 1462.5), ('s', 889)): L['neck_' + v] = new().shape([(cx - 19, 340), (cx + 19, 340), (cx + 20, 396), (cx - 20, 396)], SK, 5)
+    # ---------- 衣服（換色＋加畫），形狀照原圖 ----------
+    KIT = {'base': None, 'uni': dict(top=('#202a5e', '#34468c', '#5674c4'), pants=('#363a54', '#545a78', '#7c84a2'), shoe=('#3e2418', '#6a4028', '#9a6640')), 'leather': dict(top=('#6a3820', '#a4602f', '#d08c4c'), sleeve=('#b0a488', '#e4d8b8', '#fff8e0'), pants=('#2c4038', '#48665a', '#6c9080'), shoe=('#3a2018', '#603820', '#8c5a34'))}
     for kn, K in KIT.items():
-        rc = lambda p, m, base, c: recolor(p, m, base, B(c[0]), B(c[1]), B(c[2]))
-        for k, (p0, pv, tip) in part.items():
-            p = p0.copy(); n, v = k.split('_'); cx = {'f': 304.5, 'b': 1463.5, 's': 889}[v]; skm = smat(p)
-            if n == 'torso':
-                body = 1 - blur(skm); rc(p, body, SH, K['top'])
+        rc = lambda p, m, base, c: recolor(p, m.astype(np.float32), base, B(c[0]), B(c[1]), B(c[2]))
+        for k, p0 in L.items():
+            p = p0.copy(); n, v = k.split('_'); cx = {'f': 304.5, 'b': 1462.5, 's': 889}[v]; sk = blur(skinny(p.c)); on = (p.a > .9)
+            if K and n == 'torso':
+                keep = sk.copy()
+                if kn == 'uni': keep = np.maximum(keep, poly((H, W), [(cx - 32, 372), (cx + 32, 372), (cx + 24, 398), (cx, 462), (cx - 24, 398)] if v == 'f' else [(cx - 40, 370), (cx + 40, 370), (cx + 28, 390), (cx, 393), (cx - 28, 390)] if v == 'b' else [(850, 360), (880, 368), (908, 384), (934, 440), (960, 440), (960, 360)]))
+                if kn == 'leather' and v == 'f': keep = np.maximum(keep, poly((H, W), [(cx - 24, 378), (cx + 24, 378), (cx + 18, 396), (cx, 426), (cx - 18, 396)]))
+                rc(p, 1 - keep, SH, K['top'])
+                if v != 's':
+                    d = 0 if v == 'f' else 1155
+                    for s in (0, 1): P = [(247 + d, 399), (250 + d, 418), (255 + d, 441)]; p.line(smo([(2 * cx - x, y) for x, y in P] if s else P), 5)
                 if kn == 'uni':
-                    if v == 'f':
-                        p.shape([(cx - 27, 377), (cx, 462), (cx + 27, 377), (cx, 392)], B('#f4f4fa'), 3); p.shape([(cx - 8, 393), (cx + 8, 393), (cx + 6, 407), (cx + 11, 448), (cx, 462), (cx - 11, 448), (cx - 6, 407)], B('#d83c40'), 3)
-                        for s in (-1, 1): p.shape([(cx + s * 25, 376), (cx + s * 42, 384), (cx + s * 36, 420), (cx + s * 25, 424), (cx + s * 2, 466)], B('#445ca8'), 3)
-                        p.line([(cx + 1, 468), (cx + 2, 548)], 4); [p.circ((cx + 13, y), 6, LN).circ((cx + 13, y), 4, B('#f8c848')) for y in (486, 512)]
-                    if v == 's': p.shape([(895 , 377), (914, 384), (929, 424), (931, 452), (917, 430)], B('#f4f4fa'), 3); p.shape([(913, 392), (922, 400), (933, 452), (927, 456)], B('#d83c40'), 3); p.shape([(888, 376), (902, 382), (922, 452), (908, 440)], B('#445ca8'), 3)
-                    if v == 'b': p.shape([(cx - 40, 382), (cx - 22, 376), (cx + 22, 376), (cx + 40, 382), (cx + 30, 398), (cx - 30, 398)], B('#445ca8'), 3)
-                    e = p0.a * (ys > 541) * (ys < 552) * (p.c.mean(2) > 62); p.over(B('#e8b440'), e.astype(np.float32) * (p.a > .9))
+                    p.over(B('#e8b440'), blur((ys > 538) & (ys < 545) & (p.c.mean(2) > 50) & on) * (p.a > .9))
+                    if v == 'f': p.line([(cx - 30, 386), (cx - 22, 402), (cx, 462), (cx + 22, 402), (cx + 30, 386)], 5); p.shape([(cx - 8, 394), (cx + 8, 394), (cx + 5, 407), (cx + 10, 440), (cx, 455), (cx - 10, 440), (cx - 5, 407)], B('#d83c40'), 4); p.line([(cx, 464), (cx, 550)], 4); [p.circ((cx + 13, y), 6, LN).circ((cx + 13, y), 4, B('#f8c848')) for y in (484, 512)]
+                    if v == 's': p.line([(884, 372), (908, 386), (931, 440)], 5); p.fill([(915, 392), (921, 396), (931, 424), (934, 438), (927, 432)], B('#d83c40'))
                 else:
-                    w = 60 if v != 's' else 50
-                    if v == 'f': p.shape([(cx - 26, 377), (cx, 420), (cx + 26, 377), (cx, 392)], B('#efe4c4'), 3); [p.line([(cx - 8, y), (cx + 8, y + 9)], 4, B('#f0dca0')).line([(cx + 8, y), (cx - 8, y + 9)], 4, B('#f0dca0')) for y in (424, 442, 460)]; p.line([(cx, 420), (cx, 545)], 3)
-                    m = p.a * (ys > 508) * (ys < 528) * (p.c.mean(2) > 50); p.over(B('#4a2818'), m.astype(np.float32)); bx = cx if v != 's' else 928
-                    if v != 'b': p.shape([(bx - 13, 505), (bx + 13, 505), (bx + 13, 531), (bx - 13, 531)], B('#f0c048'), 4)
-            elif n == 'armU':
-                if K['long']: rc(p, blur(skm), SK, K['sleeve'])
-                rc(p, 1 - blur(skm) if not K['long'] else (1 - blur(skm)), SH, K['sleeve'])
-                if kn == 'leather': x, y = pv; dxx = -14 if v != 's' else 0; p.shape(smooth([(x - 34 + dxx * .4, y + 22), (x - 22, y - 18), (x + 6, y - 28), (x + 24 - dxx * .2, y - 6), (x + 20, y + 22), (x - 6 + dxx * .4, y + 34)]), B('#8c4c28'), 5); p.circ((x - 4 + dxx * .3, y + 6), 5, B('#f0c048'))
-            elif n == 'armL':
-                y1 = 578 if v != 's' else 584; m = blur(skm * (ys < y1))
-                if K['long']: rc(p, m, SK, K['sleeve']); c = p.a * (ys >= y1 - 7) * (ys < y1 + 3) * (p.c.mean(2) > 50); p.over(B('#f4f4fa'), c.astype(np.float32)); c = p.a * (ys >= y1 - 10) * (ys < y1 - 6); p.over(LN, c.astype(np.float32))
-                else: m = blur(skm * (ys < y1) * (ys > 528)); rc(p, m, SK, K['top']); [p.over(LN, (p.a * (ys >= q) * (ys < q + 4)).astype(np.float32)) for q in (528, 550, y1 - 3)]
-            elif n in ('legU', 'pelvis'): rc(p, 1 - blur(skm), GR, K['pants'])
-            elif n == 'legL':
-                if kn == 'uni': put(kn, k, p, pv, tip); continue
-                y1 = 742; m = p.a * (ys >= y1) * (p.c.mean(2) > 50); q = p.copy(); q.c = p0.c.copy(); rc(q, blur(smat(p0)), SK, K['shoe']); rc(q, 1 - blur(smat(p0)), SH, K['shoe']); p.over(q.c, m.astype(np.float32)); p.over(LN, (p.a * (ys >= y1) * (ys < y1 + 5)).astype(np.float32))
-            elif n == 'foot': top = 818 if kn == 'uni' else 0; rc(p, (ys >= top).astype(np.float32), SH, K['shoe']); p.over(LN, (p.a * (ys >= top) * (ys < top + 4)).astype(np.float32)); p.over(LN, (p.a * (ys >= 838) * (ys < 841)).astype(np.float32)); 
-            put(kn, k, p, pv, tip)
+                    p.over(B('#4a2818'), blur((ys > 506) & (ys < 526) & (p.c.mean(2) > 50) & on) * (p.a > .9)); bx = cx if v != 's' else 922
+                    if v != 'b': p.shape([(bx - 12, 503), (bx + 12, 503), (bx + 12, 529), (bx - 12, 529)], B('#f0c048'), 5)
+                    if v == 'f': p.line([(cx - 24, 390), (cx, 428), (cx + 24, 390)], 5); p.line([(cx, 428), (cx, 500)], 4); [p.line([(cx - 8, y), (cx + 8, y + 9)], 4, B('#f0dca0')).line([(cx + 8, y), (cx - 8, y + 9)], 4, B('#f0dca0')) for y in (440, 458, 476)]
+            if K and n in ('arm', 'armF') and kn == 'leather':
+                rc(p, (1 - sk) * (ys < 475), SH, K['sleeve']); t = (ys + (xs - cx + 80) * (.3 if v != 's' else 0)); y0 = 508 if v != 's' else 505; y1 = y0 + 42; m = (t > y0) & (t < y1); rc(p, blur(sk * m), SK, K['top']); [p.over(LN, blur((np.abs(t - q) < 2.6) & on) * p.a) for q in (y0, y1)]
+            if K and v == 's' and n in ('arm', 'armF'): p.line(smo([(853, 442), (855, 414), (863, 400), (879, 391), (895, 400), (903, 414), (907, 442)]), 4)
+            if K and n == 'leg':
+                rc(p, (1 - sk) * (ys < 668), GR, K['pants'])
+                if kn == 'uni': top = 822 + (((xs - 868) / 30) ** 2 * -3 if v == 's' else 0) + (np.maximum(0, xs - 890) * .3 if v == 's' else 0); m = ys > top; rc(p, m, SH, K['shoe']); p.over(LN, blur((np.abs(ys - top) < 2.4) & on) * p.a)
+                else: q = p.copy(); rc(q, blur(sk), SK, K['shoe']); rc(q, 1 - blur(sk), SH, K['shoe']); p.over(q.c, blur((ys > 748) & on) * p.a); p.over(LN, blur((np.abs(ys - 749) < 2.8) & on) * p.a)
+                p.over(LN, blur((np.abs(ys - 846) < 1.6) & on) * p.a)
+            emit(f'{kn}.{k}', p, (cx, 378) if n == 'neck' else (0, 0))
+            if v == 's' and n != 'torso' and n != 'neck': d = p.copy(); d.c = d.c * np.array([.9, .86, .86], np.float32); emit(f'{kn}.{k}2', d, (0, 0))
 # ---------- 背包、劍 ----------
 p = Pic(260, 260); p.shape(smooth([(74, 70), (186, 70), (198, 110), (196, 196), (170, 212), (90, 212), (64, 196), (62, 110)]), B('#e07830'), 6); p.fill(smooth([(76, 160), (190, 150), (190, 194), (168, 206), (92, 206), (70, 194)]), B('#b85424')); p.shape(smooth([(72, 66), (188, 66), (194, 110), (180, 142), (130, 150), (80, 142), (66, 110)]), B('#f49c50'), 6); p.line(smo([(84, 82), (100, 76), (124, 75)]), 7, B('#ffd098')); p.shape([(119, 136), (141, 136), (141, 168), (119, 168)], B('#f8d060'), 5); emit('bag.b', p, (130, 60))
 p = Pic(260, 260); p.shape(smooth([(100, 70), (142, 74), (146, 130), (140, 204), (98, 208), (82, 180), (84, 100)]), B('#e07830'), 6); p.shape(smooth([(98, 66), (142, 70), (142, 120), (112, 136), (82, 126), (82, 92)]), B('#f49c50'), 6); emit('bag.s', p, (142, 60))
@@ -151,16 +138,28 @@ def sword(blade, guard, grip, L, wd, wood):
     else: [p.line([(x + a, y - 5 + b), (x + a + 34, y - 4 + b)], 3, blade[0]) for a, b in ((60, 2), (130, 7), (200, 0))]
     p.line(P, 6, LN, True); p.shape(smooth([(x + 18, y - 34), (x + 34, y - 32), (x + 36, y), (x + 34, y + 32), (x + 18, y + 34), (x + 22, y)]), guard[1], 5); return p
 emit('sword.wood', sword((B('#8c5a30'), B('#c08848'), B('#e4b878')), (B('#8c5a30'), B('#a87040')), (B('#5a3420'), B('#c8a070')), 300, 13, 1), (60, 70)); emit('sword.iron', sword((B('#8490b4'), B('#c4d0e4'), B('#ffffff')), (B('#f0c048'), B('#f0c048')), (B('#5a3420'), B('#c88a50')), 335, 16, 0), (60, 70))
-# ---------- 拼圖（縮 1/2） ----------
+# ---------- 拼圖（縮 1/2；doll_s 外框加粗） ----------
 Q = 2; items = []
 for n, (p, pv, tip) in out.items():
-    ys_, xs_ = np.where(p.a > .02); x0, x1, y0, y1 = max(0, xs_.min() - 3) // Q * Q, xs_.max() + 4, max(0, ys_.min() - 3) // Q * Q, ys_.max() + 4; w = -(-(x1 - x0) // Q); h = -(-(y1 - y0) // Q); pm = np.dstack([p.c * p.a[..., None], p.a * 255])[y0:y0 + h * Q, x0:x0 + w * Q]; pm = np.pad(pm, ((0, h * Q - pm.shape[0]), (0, w * Q - pm.shape[1]), (0, 0))); s = cv2.resize(pm, (w, h), interpolation=cv2.INTER_AREA); a = s[..., 3:] / 255; s[..., :3] = np.where(a > .003, s[..., :3] / np.maximum(a, .003), 0); items.append((n, np.clip(s, 0, 255).astype(np.uint8), (pv[0] - x0, pv[1] - y0), (tip[0] - pv[0], tip[1] - pv[1]) if tip else None))
-items.sort(key=lambda t: -t[1].shape[0]); WW = 1400; x = y = rh = 0; pos = []
+    o = Pic(*p.a.shape); yy, xx = np.where(p.a > .02); sl = (slice(max(0, yy.min() - 14), yy.max() + 14), slice(max(0, xx.min() - 14), xx.max() + 14)); d = cv2.dilate(p.a[sl], EL(7)); o.a[sl] = cv2.GaussianBlur(d, (3, 3), 0); o.c[:] = LN
+    if n.split('.')[-1].startswith('neck'): o.a[:] = 0
+    c2 = p.c.copy(); nn = n.split('.')[-1]
+    if nn in ('head_f', 'head_s'):  # 縮小也看得清楚的眼睛
+        for ex, ey, rx, ry in ([(261 + (-22 if n[0] == 'g' else 0), 291, 34, 36), (351 + (-17 if n[0] == 'g' else 0), 291, 34, 36)] if nn == 'head_f' else [(966, 288, 24, 34)]):
+            m = np.zeros(p.a.shape, np.uint8); cv2.ellipse(m, (ex, ey), (rx - 1, ry), 0, 0, 360, 255, -1, cv2.LINE_AA); m = cv2.GaussianBlur(m / 255., (7, 7), 0)[..., None]
+            e = cv2.warpAffine(p.c, np.float32([[1.16, 0, -.16 * ex], [0, 1.16, -.16 * (ey + 6)]]), (p.a.shape[1], p.a.shape[0]), flags=cv2.INTER_LINEAR); lum = e.mean(2, keepdims=True); br = np.clip((lum - 28) / 30, 0, 1) * np.clip((150 - lum) / 40, 0, 1); e = e * (1 - br) + np.clip(e * np.array([1.1, 1.2, 1.25]) + np.array([6, 12, 20]), 0, 255) * br; c2 = (c2 * (1 - m) + e * m).astype(np.float32)
+    o.over(c2, p.a); x0, x1, y0, y1 = sl[1].start // Q * Q, xx.max() + 14, sl[0].start // Q * Q, yy.max() + 14; w = -(-(x1 - x0) // Q); h = -(-(y1 - y0) // Q); r = []
+    for z in (p, o):
+        pm = np.dstack([z.c * z.a[..., None], z.a * 255])[y0:y0 + h * Q, x0:x0 + w * Q]; pm = np.pad(pm, ((0, h * Q - pm.shape[0]), (0, w * Q - pm.shape[1]), (0, 0))); s = cv2.resize(pm, (w, h), interpolation=cv2.INTER_AREA); a = s[..., 3:] / 255; s[..., :3] = np.where(a > .003, s[..., :3] / np.maximum(a, .003), 0); r.append(np.clip(s, 0, 255).astype(np.uint8))
+    items.append((n, r, (pv[0] - x0, pv[1] - y0)))
+items.sort(key=lambda t: -t[1][0].shape[0]); WW = 1536; G = 8; x = y = rh = 0; pos = []
 for it in items:
-    h, w = it[1].shape[:2]
-    if x + w > WW: x = 0; y += rh + 2; rh = 0
-    pos.append((x, y)); x += w + 2; rh = max(rh, h)
-S = np.zeros((y + rh, WW, 4), np.uint8); R = {}
-for (n, im, pv, tip), (x, y) in zip(items, pos): h, w = im.shape[:2]; S[y:y + h, x:x + w] = im; R[n] = [x, y, w, h, round(float(pv[0]), 1), round(float(pv[1]), 1)] + ([round(float(tip[0]), 1), round(float(tip[1]), 1)] if tip else [])
-os.makedirs(D + '/../out', exist_ok=True); cv2.imwrite(D + '/../out/doll.png', S); open(D + '/../out/doll.js', 'w').write('// 由 doll/cut.py 產生：[x, y, w, h, 關節x, 關節y, 末端dx, 末端dy]（後四個是原圖像素，圖縮 1/2）\nconst DOLL = ' + json.dumps(R) + ';\n'); print(S.shape, len(R))
-bg = np.full(S.shape[:2] + (3,), (120, 190, 110), np.float32); a = S[..., 3:] / 255.; cv2.imwrite('/tmp/doll.png', (bg * (1 - a) + S[..., :3] * a).astype(np.uint8))
+    h, w = it[1][0].shape[:2]
+    if x + w > WW: x = 0; y += -(-(rh + 4) // G) * G; rh = 0
+    pos.append((x, y)); x += -(-(w + 4) // G) * G; rh = max(rh, h)
+R = {}; SS = [np.zeros((-(-(y + rh) // G) * G, WW, 4), np.uint8) for _ in (0, 1)]
+for (n, im, pv), (x, y) in zip(items, pos):
+    h, w = im[0].shape[:2]; R[n] = [x, y, w, h, round(float(pv[0]), 1), round(float(pv[1]), 1)]
+    for S, i in zip(SS, im): S[y:y + h, x:x + w] = i
+cv2.imwrite(D + '/../out/doll.png', SS[0]); cv2.imwrite(D + '/../out/doll_s.png', SS[1]); open(D + '/../out/doll.js', 'w').write('// 由 doll/cut.py 產生：[x, y, w, h, 原點x, 原點y]（圖縮 1/2；原點是原圖像素，手腳身體的原點＝原圖左上角）\nconst DOLL = ' + json.dumps(R) + ';\n'); print(SS[0].shape, len(R))
+bg = np.full(SS[0].shape[:2] + (3,), (120, 190, 110), np.float32); a = SS[0][..., 3:] / 255.; cv2.imwrite('/tmp/doll.png', (bg * (1 - a) + SS[0][..., :3] * a).astype(np.uint8))
