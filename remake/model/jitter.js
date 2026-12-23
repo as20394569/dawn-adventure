@@ -1,0 +1,5 @@
+// node model/jitter.js：檢查每個動作每一格有沒有瞬移、抖動（數字＝一格內的突然跳動，正常在 50 以下，迴旋斬例外）
+const fs=require('fs');const D=__dirname+'/';const src=['model.js','rig3d.js','moves.js'].map(f=>fs.readFileSync(D+f,'utf8').replace("'use strict';",'')).join('\n');
+(0,eval)(src.replace(/^const /gm,'var ').replace(/^class (\w+)/gm,'var $1 = class'));
+const R=Object.create(Rig3D.prototype);R.m={};R.build('boy');const m=R.m.boy,H=['頭x','頭y','左腳x','左腳y','右腳x','右腳y'];
+for(const yaw of [Math.PI/2,Math.PI]){console.log('yaw',yaw.toFixed(1));for(const n in ACT){ACT[n](0);const L=SEQ[n]?track(n).length/120:0,N=Math.max(60*3,Math.ceil(L*60)+30),P=[];for(let i=0;i<N;i++){const q=R.adj(ACT[n](i/60),yaw);R.place(m,q);const h=m.p.head.fr[0][0],f1=m.p.legL.fr.at(-1)[0],f2=m.p.legR.fr.at(-1)[0],k=yaw<2?2:0;P.push([h[k],h[1],f1[k],f1[1],f2[k],f2[1]])}let W=[];for(let i=2;i<N;i++)for(let j=0;j<6;j++)W.push([Math.abs(P[i][j]-2*P[i-1][j]+P[i-2][j])|0,(i/60).toFixed(2),H[j]]);W.sort((a,b)=>b[0]-a[0]);console.log(n.padEnd(7),L.toFixed(2),W.slice(0,5).map(w=>w.join('@')).join('  '))}}

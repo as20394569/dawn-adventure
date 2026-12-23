@@ -8,3 +8,4 @@
 - 主角＝3D 模型（玩家確認過「非常好」）：`model/boy_src.png`、`girl_src.png` 是玩家的三視圖，`python3 model/build.py` 切成「橢圓切片網格＋原圖貼圖」→ `boy.png`、`girl.png`、`model.js`。正、側、背面看＝原圖，斜角是推算的，遊戲只用正側背。
 - `model/rig3d.js`：骨架、WebGL、刀光。`model/moves.js`：動作（玩家嫌過「不夠生動、僵硬」→ 每個關節都是彈簧：腰先動、手和劍後到、會甩過頭；頭髮用慣性甩、踩地的腳不滑、壓扁拉長、出力表情）。加新動作：在 PZ 加姿勢、SEQ 寫 [姿勢, 秒, 快慢]。`model/index.html` 是檢視頁。
 - `hero3d.js`：遊戲用的接口（`POSE.at(動作, 幀)`、`doll()`）；裝備：木劍、鐵劍、皮甲會顯示在身上。
+- 改動作後一定要跑 `node model/jitter.js`：只看定格圖會漏掉「一格內瞬移」（玩家說過「動作完全不能看」）。
