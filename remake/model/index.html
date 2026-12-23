@@ -36,7 +36,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 </style>
 <main id="main"><figure id="src"><figcaption>你的原圖</figcaption><img id="sheet" alt="原本的三視圖：正面、側面、背面" src="boy_sheet.jpg"></figure>
 <figure id="mdl"><figcaption>模型</figcaption><canvas id="c" aria-label="會動的模型"></canvas><div id="tip">左右拖曳可以轉</div></figure></main>
-<script src="model.js"></script><script src="rig3d.js"></script>
+<script src="model.js"></script><script src="rig3d.js"></script><script src="moves.js"></script>
 <script>{
 const $ = i => document.getElementById(i), cv = $('c'), st = { who: 'boy', mode: 'one', act: 'combo' }, op = { wp: 'iron', armor: 0, slow: 0 }; let yaw = Math.PI / 2, T = 0, last = 0, drag = null, rig = null;
 const gl = cv.getContext('webgl', { antialias: true, premultipliedAlpha: true, alpha: true }); if (gl && gl.getExtension('OES_standard_derivatives')) rig = new Rig3D(gl, ''); else $('mdl').insertAdjacentHTML('beforeend', '<p id="err">這個瀏覽器不支援 3D 顯示。</p>');

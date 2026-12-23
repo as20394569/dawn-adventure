@@ -53,7 +53,7 @@ class Battle {
     } }
   heal(h, m) { const x = this.lx(this.hl); if (h) { const v = Math.min(h, mxH() - G.hp); G.hp += v; this.pop.push({ n: '+' + v, x, y: this.hy - 62, c: '#72e39a', t: 0 }); } if (m) { const v = Math.min(m, mxM() - G.mp); G.mp += v; if (v) this.pop.push({ s: 'MP +' + v, x, y: this.hy - 66, c: '#8cc0ff', t: 0 }); } }
   /* ---------- 動作工具 ---------- */
-  pose(p) { this.h.an = p; this.h.t = 0; }
+  pose(p) { this.h.from = this.h.now; this.h.an = p; this.h.t = 0; }
   // 補間：把 o 的數值在 n 幀內移到 to；ez：l 等速、i 加速、o 減速、s 平滑、b 回彈、h 跳一下再回來
   tw(o, to, n, ez = 'o', delay = 0) { this.tws.push({ o, to, n, ez, d: delay, t: 0, from: null }); }
   stepTw() { for (const w of [...this.tws]) { if (w.d > 0) { w.d--; continue; } if (!w.from) { w.from = {}; for (const k in w.to) { w.from[k] = w.o[k]; for (const q of this.tws) if (q !== w && q.o === w.o && q.from && k in q.to) delete q.to[k]; } } w.t++; const t = Math.min(1, w.t / w.n), e = EZ[w.ez](t); for (const k in w.to) w.o[k] = w.from[k] + (w.to[k] - w.from[k]) * e; if (t >= 1) this.tws.splice(this.tws.indexOf(w), 1); } }
@@ -133,7 +133,7 @@ class Battle {
     for (const e of this.m) { e.t++; if (e.fl) e.fl--; if (e.hurt && !e.die) e.hurt--; if (e.trail && e.t % 2 === 0) { const p = this.mp(e); this.fx.push({ k: 'gh', t: 0, m: 10, x: p.x, y: p.y - e.z, n: e.k, i: this.mf(e), o: { sx: e.sx, sy: e.sy, rot: e.rot, sh: e.sh }, a0: .4 }); } const y = e.d.big ? this.fy + 2 : e.row ? this.fy - 62 : this.fy, x = W / 2 + (this.lx(e.lane) - W / 2) * (e.row ? .8 : 1); if (e.px === null) { e.px = x; e.py = y; } const dx = x - e.px, dy = y - e.py; if (Math.abs(dx) + Math.abs(dy) > 1) { e.px += dx * .16; e.py += dy * .16; e.hop = (e.hop || 0) + 1; } else e.hop = 0; }
     for (const f of this.fx) { f.t++; if ((f.k === 'p' || f.k === 'd') && f.t > 0) { f.x += f.vx; f.y += f.vy; f.vy += f.gy || 0; if (f.k === 'd') { f.vx *= .9; } } } this.fx = this.fx.filter(f => f.t < f.m); for (const p of this.pop) p.t++; this.pop = this.pop.filter(p => p.t < 46);
     if (this.menu) { if (Key.l) { delete Key.l; this.move(Math.max(0, this.hl - 1)); } if (Key.r) { delete Key.r; this.move(Math.min(2, this.hl + 1)); } } }
-  frame() { return POSE.at(this.h.an, this.h.t); }
+  frame() { const h = this.h; return h.now = POSE.blend(h.from, POSE.at(h.an, h.t), h.t / 6); } // 換動作時接著上一個姿勢，不會跳格
   mf(e) { return e.hurt || e.die ? 4 : e.an ? { wind: 2, atk: 3, smash: 5 }[e.an] : e.k === 'bee' ? (e.t / 4 | 0) % 2 : (e.t / 26 | 0) % 2; }
   act() { if (this.menu === 'main') this.choice = { t: 'atk' }; } menuKey() { if (this.menu && this.menu !== 'main') { this.menu = 'main'; this.sel = null; } }
   draw() {

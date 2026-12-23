@@ -77,6 +77,11 @@ for who, f, cx, aX, tX, lX, crx in (('boy', 'boy_src.png', dict(f=304.5, b=1462,
         if v != 'b': p.shape([(bx - 12, 503), (bx + 12, 503), (bx + 12, 529), (bx - 12, 529)], B('#f0c048'), 5)
         if v == 'f': p.line([(c - 24, 390), (c, 428), (c + 24, 390)], 5); p.line([(c, 428), (c, 500)], 4); [p.line([(c - 8, y), (c + 8, y + 9)], 4, B('#f0dca0')).line([(c + 8, y), (c - 8, y + 9)], 4, B('#f0dca0')) for y in (440, 458, 476)]
         p.a = np.minimum(p.a, L['torso_' + v].a); L['armor_' + v] = p
+    # 出力的表情（正面、側面）
+    p = hd['f'].copy(); o_ = 0 if who == 'boy' else -7.5; mx = 304.5 + o_; m = np.zeros((H, W), np.uint8); cv2.ellipse(m, (int(mx), 336), (24, 11), 0, 0, 360, 255, -1, cv2.LINE_AA); p.over(np.median(C[318:326, int(mx) - 8:int(mx) + 8].reshape(-1, 3), 0), m.astype(np.float32) / 255); p.shape(smooth([(mx - 15, 329), (mx, 326), (mx + 15, 329), (mx + 11, 343), (mx, 349), (mx - 11, 343)]), B('#a03a40'), 4); p.fill(smooth([(mx - 8, 343), (mx, 339), (mx + 8, 343), (mx, 347)]), B('#f08a88'))
+    for s_, ex in ((-1, 261 + (0 if who == 'boy' else -22)), (1, 351 + (0 if who == 'boy' else -17))): p.line(smo([(ex + s_ * 27, 246), (ex + s_ * 6, 250), (ex - s_ * 16, 262)]), 7, B('#4a2a20'))
+    L['head_yell'] = p
+    p = hd['s'].copy(); mx = 970 + (0 if who == 'boy' else 0); m = np.zeros((H, W), np.uint8); cv2.ellipse(m, (mx, 334), (13, 8), 0, 0, 360, 255, -1, cv2.LINE_AA); p.over(np.median(C[338:346, mx - 20:mx - 12].reshape(-1, 3), 0), m.astype(np.float32) / 255 * (p.a > .95)); p.shape(smooth([(mx - 9, 331), (mx + 6, 328), (mx + 9, 336), (mx + 1, 344), (mx - 8, 340)]), B('#a03a40'), 4); p.line(smo([(938, 246), (958, 250), (978, 261)]), 7, B('#4a2a20')); L['head_yellS'] = p
     # 每個部件切片：寬看正面、厚看側面
     def rng(p, y0, y1, c, s):  # 每列左右邊界（換成模型座標）
         a = p.a[y0:y1] > .3; o = np.full((y1 - y0, 2), np.nan)
@@ -115,7 +120,7 @@ for who, f, cx, aX, tX, lX, crx in (('boy', 'boy_src.png', dict(f=304.5, b=1462,
     for n, p, (a, b, c, d) in it:
         w, h = c - a, d - b
         if x + w > 2048: x = 0; y += rh; rh = 0
-        al = p.a[b:d, a:c]; col = np.where(al[..., None] > .02, p.c[b:d, a:c], np.array(LN)); T[y:y + h, x:x + w] = np.dstack([np.clip(col, 0, 255), al * 255]).astype(np.uint8); v = n.split('_')[1]; c0 = cx['f' if v in ('shut', 'happy') else v]; R[n] = [int(x), int(y), int(w), int(h), round(float(a - c0), 1), int(FOOT - b)]; x += w; rh = max(rh, h)
+        al = p.a[b:d, a:c]; col = np.where(al[..., None] > .02, p.c[b:d, a:c], np.array(LN)); T[y:y + h, x:x + w] = np.dstack([np.clip(col, 0, 255), al * 255]).astype(np.uint8); v = n.split('_')[1]; c0 = cx['f' if v in ('shut', 'happy', 'yell') else 's' if v == 'yellS' else v]; R[n] = [int(x), int(y), int(w), int(h), round(float(a - c0), 1), int(FOOT - b)]; x += w; rh = max(rh, h)
     for n, p in L.items(): R[n] = R[seen[id(p)]]
     for n, p in SW.items():
         yy, xx_ = np.where(p.a > .01); a, b, c, d = max(0, xx_.min() - 3), yy.min() - 3, xx_.max() + 4, yy.max() + 4; w, h = c - a, d - b
@@ -123,6 +128,6 @@ for who, f, cx, aX, tX, lX, crx in (('boy', 'boy_src.png', dict(f=304.5, b=1462,
         al = p.a[b:d, a:c]; col = np.where(al[..., None] > .02, p.c[b:d, a:c], np.array(LN)); T[y:y + h, x:x + w] = np.dstack([np.clip(col, 0, 255), al * 255]).astype(np.uint8); R['sword_' + n] = [int(x), int(y), int(w), int(h), int(a - 60), int(70 - b)]; x += w; rh = max(rh, h)
     hh = y + rh; hh = 1024 if hh <= 1024 else 2048; print(who, y + rh, hh, {k: len(v) for k, v in parts.items()}); cv2.imwrite(f'{D}/{who}.png', T[:hh]); OUT[who] = dict(h=hh, parts=parts, tex=R)
     o = np.full((900, 1774, 3), 255, np.float32)
-    for n in [k for k in L if k not in ('head_shut', 'head_happy') and k[:4] not in ('fist', 'armo')]: p = L[n]; o[:H] = o[:H] * (1 - p.a[..., None]) + p.c * p.a[..., None]
+    for n in [k for k in L if k not in ('head_shut', 'head_happy', 'head_yell', 'head_yellS') and k[:4] not in ('fist', 'armo')]: p = L[n]; o[:H] = o[:H] * (1 - p.a[..., None]) + p.c * p.a[..., None]
     cv2.imwrite(f'/tmp/chk_{who}.png', o.astype(np.uint8))
 open(D + '/model.js', 'w').write('// 由 build.py 產生。parts：每片 [高度, x左, x右, z後, z前]；tex：[貼圖x, y, 寬, 高, 左邊界, 上緣高度]\nconst MODEL = ' + json.dumps(OUT) + ';\n')
