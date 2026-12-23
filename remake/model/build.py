@@ -1,9 +1,8 @@
 """三視圖 → 3D 模型。每個部件每隔幾像素切一片橢圓（寬度看正面圖、厚度看側面圖），貼圖直接用原圖，所以正面、側面、背面看起來就是原圖。
 輸出 boy.png / girl.png（貼圖）、model.js（每片的大小＋貼圖位置）。單位＝原圖像素，y 往上，腳底＝0，臉朝 +z。"""
 import cv2, numpy as np, json, os
-D = os.path.dirname(os.path.abspath(__file__)); src = open(D + '/../doll/cut.py').read(); exec(src[src.index('import cv2'):src.index("out = {}; meta = {}")].replace('os.path.abspath(__file__)', "D + '/../doll/x'")); D = os.path.dirname(os.path.abspath(__file__)); LOADD = D + '/../doll'
+from art import *
 EL = lambda n: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (n * 2 + 1, n * 2 + 1)); FOOT = 858
-def loadp(f): global D; o = D; D = LOADD; r = load(f); D = o; return r
 sh = lambda P, dx, dy=0: [(x + dx, y + dy) for x, y in P]
 def cap_arm(C, A, dx, back, lim=225):
     """左手（畫面左邊）：袖子、手臂、手；袖子上緣補圓"""
@@ -15,9 +14,15 @@ def half_leg(C, A, dx, cr):
     H, W = A.shape; q = lambda P: sh(P, dx); ys = np.arange(H, dtype=np.float32)[:, None]; p = Pic(H, W).over(C, poly((H, W), q([(200, 552)]) + [(cr, 552), (cr, 870)] + q([(200, 870)])) * A); p.erase(1 - np.clip(ys - (554 + 9 * np.sqrt(np.clip(1 - ((np.arange(W, dtype=np.float32)[None] - cr) / 63) ** 2, 0, 1))), 0, 1)); p.erase(poly((H, W), q([(166, 540), (236, 540), (222, 660), (166, 660)])))
     g = tuple(np.median(C[590:640, int(262 + dx):int(282 + dx)].reshape(-1, 3), 0)); u = Pic(H, W).fill(q([(246, 528)]) + [(cr, 528), (cr, 566)] + q([(244, 562)]), g).line(q([(247, 528), (245, 550), (244, 558)]), 4); return u.over(p.c, p.a)
 AP = [(852, 467), (849, 440), (852, 412), (861, 397), (879, 387), (897, 397), (906, 412), (909, 440), (910, 465), (897, 470), (897, 500), (895, 520), (892, 545), (892, 561), (902, 574), (910, 588), (912, 606), (908, 619), (903, 620), (903, 634), (896, 645), (886, 647), (875, 642), (865, 634), (857, 620), (853, 600), (855, 580), (857, 564), (855, 545), (852, 520), (851, 500), (855, 470)]
+def fist(p, x, y0, wl, wr, y, W, H):  # y0 以下換成拳頭
+    ys = np.arange(H, dtype=np.float32)[:, None] * np.ones((1, W), np.float32); p = p.copy(); p.erase((ys > y0).astype(np.float32)); SKL = B('#c07850')
+    p.shape(smooth([(x - 23, y - 8), (x - 14, y - 25), (x + 12, y - 25), (x + 23, y - 10), (x + 23, y + 9), (x + 10, y + 23), (x - 12, y + 23), (x - 24, y + 9)]), SK, 5); p.fill([(wl + 4, y0 - 12), (wr - 4, y0 - 12), (x + 13, y - 12), (x - 13, y - 12)], SK)
+    for a in (-10, 0, 10): p.line(smo([(x + a, y + 6), (x + a - 1, y + 16)]), 3, SKL)
+    return p.line(smo([(x - 16, y + 3), (x, y - 2), (x + 15, y + 2)]), 3, SKL)
+SW = {'wood': sword((B('#8c5a30'), B('#c08848'), B('#e4b878')), (B('#8c5a30'), B('#a87040')), (B('#5a3420'), B('#c8a070')), 300, 13, 1), 'iron': sword((B('#8490b4'), B('#c4d0e4'), B('#ffffff')), (B('#f0c048'), B('#f0c048')), (B('#5a3420'), B('#c88a50')), 335, 16, 0)}
 OUT = {}
 for who, f, cx, aX, tX, lX, crx in (('boy', 'boy_src.png', dict(f=304.5, b=1462, s=889), dict(f=0, b=1155, s=0), dict(f=0, b=1155, s=0), dict(f=0, b=1157, s=0), dict(f=304.5, b=1462.5)), ('girl', 'girl_src.png', dict(f=297, b=1457, s=882), dict(f=-9, b=1147, s=-7), dict(f=-9, b=1147, s=-7), dict(f=-6, b=1152, s=-7), dict(f=297.5, b=1456.5))):
-    C, A = loadp(f); H, W = A.shape; FC, FA = C[:, ::-1].copy(), A[:, ::-1].copy(); ys = np.arange(H, dtype=np.float32)[:, None] * np.ones((1, W), np.float32); xs = np.arange(W, dtype=np.float32)[None] * np.ones((H, 1), np.float32)
+    C, A = load(f); H, W = A.shape; FC, FA = C[:, ::-1].copy(), A[:, ::-1].copy(); ys = np.arange(H, dtype=np.float32)[:, None] * np.ones((1, W), np.float32); xs = np.arange(W, dtype=np.float32)[None] * np.ones((H, 1), np.float32)
     def flip(p): p.c = p.c[:, ::-1].copy(); p.a = p.a[:, ::-1].copy(); return p
     L = {}; NOH = lambda v: ((np.abs(xs - cx[v]) > 72) & (ys < 396)).astype(np.float32)
     for v in 'fb':
@@ -46,16 +51,32 @@ for who, f, cx, aX, tX, lX, crx in (('boy', 'boy_src.png', dict(f=304.5, b=1462,
         for v, c0 in (('f', cx['f']), ('b', cx['b'])):
             for s in (-1, 1):
                 P = [(c0 + s * 74, 338), (c0 + s * 135, 338), (c0 + s * 135, 396), (c0 + s * 74, 396)]; nm = 'lock' + (('L' if s < 0 else 'R') if v == 'f' else ('R' if s < 0 else 'L')); L[nm + '_' + v] = cut([(c0 + s * 74, 322), (c0 + s * 135, 322), (c0 + s * 135, 396), (c0 + s * 74, 396)]); hd[v].erase(poly((H, W), P))
-        t = smooth([(1428, 92), (1410, 130), (1402, 180), (1392, 243), (1412, 247), (1430, 285), (1450, 316), (1474, 290), (1490, 250), (1519, 246), (1506, 190), (1497, 140), (1482, 95)]); L['tail_b'] = cut(t); mt = ((cv2.dilate(poly((H, W), t), EL(4)) > 0) & (ys > 104)).astype(np.uint8); y0_ = slice(80, 370); x0_ = slice(1330, 1580); hd['b'].c[y0_, x0_] = cv2.inpaint(np.clip(hd['b'].c[y0_, x0_], 0, 255).astype(np.uint8), mt[y0_, x0_], 5, cv2.INPAINT_TELEA)
+        t = smooth([(1428, 92), (1410, 130), (1402, 180), (1392, 243), (1412, 247), (1430, 285), (1450, 316), (1474, 290), (1490, 250), (1519, 246), (1506, 190), (1497, 140), (1482, 95)]); L['tail_b'] = cut(t); mt = ((cv2.dilate(poly((H, W), t), EL(4)) > 0) & (ys > 104)).astype(np.uint8); y0_ = slice(80, 370); x0_ = slice(1330, 1580); 
+        for yy in range(104, 340):  # 馬尾後面的頭髮：左右兩邊的顏色接起來
+            k = np.where(mt[yy] > 0)[0]
+            if len(k): a, b = k[0], k[-1]; hh = hd['b'].c[yy]; l_, r_ = np.median(hh[a - 14:a - 3], 0), np.median(hh[b + 4:b + 15], 0); t_ = np.linspace(0, 1, b - a + 1)[:, None]; hh[a:b + 1] = l_ * (1 - t_) + r_ * t_
+        hd['b'].c[y0_, x0_] = np.where(mt[y0_, x0_][..., None] > 0, cv2.GaussianBlur(hd['b'].c[y0_, x0_], (1, 9), 0), hd['b'].c[y0_, x0_])
         t = [(850, 84), (836, 60), (800, 46), (760, 60), (712, 100), (672, 225), (700, 240), (735, 300), (770, 312), (768, 250), (771, 210), (781, 170), (800, 138), (816, 118), (826, 98)]; L['tail_s'] = cut(t); hd['s'].erase(cv2.erode(poly((H, W), t), np.ones((7, 7), np.uint8)))
     for v in 'fsb': g = cv2.connectedComponentsWithStats((hd[v].a > .3).astype(np.uint8)); hd[v].a *= cv2.dilate((g[1] == 1 + g[2][1:, 4].argmax()).astype(np.uint8), EL(1)); L['head_' + v] = hd[v]
-    p = hd['f'].copy()  # 眨眼
-    for ex in (261 + (0 if who == 'boy' else -22), 351 + (0 if who == 'boy' else -17)): m = np.zeros((H, W), np.uint8); cv2.ellipse(m, (ex, 291), (33, 31), 0, 0, 360, 255, -1, cv2.LINE_AA); p.over(np.median(C[335:345, 295:312].reshape(-1, 3), 0), m.astype(np.float32) / 255).line(smo([(ex - 23, 295), (ex - 13, 301), (ex, 304), (ex + 13, 301), (ex + 23, 295)]), 8)
-    p.over(C, poly((H, W), [(200, 200), (410, 200), (410, 262), (200, 262)]) * A * cv2.GaussianBlur((C.mean(2) < 112).astype(np.float32), (3, 3), 0) * (ys < 262)); L['head_shut'] = p
+    for nm in ('shut', 'happy'):
+      p = hd['f'].copy()  # 眨眼、笑
+      for ex in (261 + (0 if who == 'boy' else -22), 351 + (0 if who == 'boy' else -17)): m = np.zeros((H, W), np.uint8); cv2.ellipse(m, (ex, 291), (33, 31), 0, 0, 360, 255, -1, cv2.LINE_AA); p.over(np.median(C[335:345, 295:312].reshape(-1, 3), 0), m.astype(np.float32) / 255).line(smo([(ex + a, (296 + b * .5) if nm == 'shut' else (295 - b)) for a, b in ((-23, -4), (-13, 9), (0, 14), (13, 9), (23, -4))]), 8)
+      p.over(C, poly((H, W), [(200, 200), (410, 200), (410, 262), (200, 262)]) * A * cv2.GaussianBlur((C.mean(2) < 112).astype(np.float32), (3, 3), 0) * (ys < 262)); L['head_' + nm] = p
     for n in ('tail_b', 'tail_s') + (('lockL_f', 'lockR_f', 'lockL_b', 'lockR_b') if who == 'girl' else ()): g = cv2.connectedComponentsWithStats((L[n].a > .3).astype(np.uint8)); L[n].a *= cv2.dilate((g[1] == 1 + g[2][1:, 4].argmax()).astype(np.uint8), EL(2))
     if who == 'girl':
         for v in 'fb':
             for a in 'LR': [L[n + '_' + v].erase(cv2.dilate((L[f'lock{a}_{v}'].a > .2).astype(np.uint8), EL(4)).astype(np.float32)) for n in ('torso', 'armL', 'armR')]
+    for v in 'fbs':
+        for a in 'LR':
+            if v == 's' and a == 'R': L['fistR_s'] = L['fistL_s']; continue
+            p = L[f'arm{a}_{v}']; k = np.where(p.a[562] > .5)[0]; wl, wr = k[0], k[-1]; L[f'fist{a}_{v}'] = fist(p, (wl + wr) / 2 + (3 if v == 's' else 0), 563 if v != 's' else 566, wl, wr, 590, W, H)
+    for v in 'fbs':
+        p = L['torso_' + v].copy(); c = cx[v]; sk = cv2.GaussianBlur(skinny(p.c).astype(np.float32), (3, 3), 0); keep = sk.copy(); dx = tX[v] - (1155 if v == 'b' else 0)
+        if v == 'f': keep = np.maximum(keep, poly((H, W), [(c - 24, 378), (c + 24, 378), (c + 18, 396), (c, 426), (c - 18, 396)]))
+        recolor(p, 1 - keep, SH, B('#6a3820'), B('#a4602f'), B('#d08c4c')); on = (p.a > .9); p.over(B('#4a2818'), cv2.GaussianBlur(((ys > 506) & (ys < 526) & (p.c.mean(2) > 50) & on).astype(np.float32), (3, 3), 0) * on); bx = c if v != 's' else 922 + dx
+        if v != 'b': p.shape([(bx - 12, 503), (bx + 12, 503), (bx + 12, 529), (bx - 12, 529)], B('#f0c048'), 5)
+        if v == 'f': p.line([(c - 24, 390), (c, 428), (c + 24, 390)], 5); p.line([(c, 428), (c, 500)], 4); [p.line([(c - 8, y), (c + 8, y + 9)], 4, B('#f0dca0')).line([(c + 8, y), (c - 8, y + 9)], 4, B('#f0dca0')) for y in (440, 458, 476)]
+        p.a = np.minimum(p.a, L['torso_' + v].a); L['armor_' + v] = p
     # 每個部件切片：寬看正面、厚看側面
     def rng(p, y0, y1, c, s):  # 每列左右邊界（換成模型座標）
         a = p.a[y0:y1] > .3; o = np.full((y1 - y0, 2), np.nan)
@@ -94,10 +115,14 @@ for who, f, cx, aX, tX, lX, crx in (('boy', 'boy_src.png', dict(f=304.5, b=1462,
     for n, p, (a, b, c, d) in it:
         w, h = c - a, d - b
         if x + w > 2048: x = 0; y += rh; rh = 0
-        al = p.a[b:d, a:c]; col = np.where(al[..., None] > .02, p.c[b:d, a:c], np.array(LN)); T[y:y + h, x:x + w] = np.dstack([np.clip(col, 0, 255), al * 255]).astype(np.uint8); v = n.split('_')[1]; c0 = cx['f' if v == 'shut' else v]; R[n] = [int(x), int(y), int(w), int(h), round(float(a - c0), 1), int(FOOT - b)]; x += w; rh = max(rh, h)
+        al = p.a[b:d, a:c]; col = np.where(al[..., None] > .02, p.c[b:d, a:c], np.array(LN)); T[y:y + h, x:x + w] = np.dstack([np.clip(col, 0, 255), al * 255]).astype(np.uint8); v = n.split('_')[1]; c0 = cx['f' if v in ('shut', 'happy') else v]; R[n] = [int(x), int(y), int(w), int(h), round(float(a - c0), 1), int(FOOT - b)]; x += w; rh = max(rh, h)
     for n, p in L.items(): R[n] = R[seen[id(p)]]
+    for n, p in SW.items():
+        yy, xx_ = np.where(p.a > .01); a, b, c, d = max(0, xx_.min() - 3), yy.min() - 3, xx_.max() + 4, yy.max() + 4; w, h = c - a, d - b
+        if x + w > 2048: x = 0; y += rh; rh = 0
+        al = p.a[b:d, a:c]; col = np.where(al[..., None] > .02, p.c[b:d, a:c], np.array(LN)); T[y:y + h, x:x + w] = np.dstack([np.clip(col, 0, 255), al * 255]).astype(np.uint8); R['sword_' + n] = [int(x), int(y), int(w), int(h), int(a - 60), int(70 - b)]; x += w; rh = max(rh, h)
     hh = y + rh; hh = 1024 if hh <= 1024 else 2048; print(who, y + rh, hh, {k: len(v) for k, v in parts.items()}); cv2.imwrite(f'{D}/{who}.png', T[:hh]); OUT[who] = dict(h=hh, parts=parts, tex=R)
     o = np.full((900, 1774, 3), 255, np.float32)
-    for n in [k for k in L if k != 'head_shut']: p = L[n]; o[:H] = o[:H] * (1 - p.a[..., None]) + p.c * p.a[..., None]
+    for n in [k for k in L if k not in ('head_shut', 'head_happy') and k[:4] not in ('fist', 'armo')]: p = L[n]; o[:H] = o[:H] * (1 - p.a[..., None]) + p.c * p.a[..., None]
     cv2.imwrite(f'/tmp/chk_{who}.png', o.astype(np.uint8))
 open(D + '/model.js', 'w').write('// 由 build.py 產生。parts：每片 [高度, x左, x右, z後, z前]；tex：[貼圖x, y, 寬, 高, 左邊界, 上緣高度]\nconst MODEL = ' + json.dumps(OUT) + ';\n')
