@@ -38,27 +38,4 @@ const LOOK = {
   inn: { hair: ['#5a2438', '#8c3c50', '#c46870'], top: ['#5870b8', '#80a0dc'], body: 'dress', style: 'long', iris: '#8a5040' },
   smith: { hair: ['#402018', '#703824', '#a05c38'], top: ['#8a3c34', '#b85c48'], body: 'plain', pal: { s: '#eebc8c', S: '#c88860' } },
 };
-/* ---------- 戰鬥裡的主角（背面，40×46） ---------- */
-const LN = '#1f1a30', hr = ['#2c1e2c', '#4a3038', '#6c4844', '#96705c'], nv = ['#26326c', '#34468c', '#5270c0'], sk = ['#e0a07c', '#ffd9b0'], or = ['#b85424', '#e87838', '#ffa860'], gy = ['#3c405c', '#565c78', '#747c9c'], bt = ['#3e261e', '#5a3828', '#7c5038'], st = ['#7c88ac', '#c4d0e4', '#ffffff'];
-function heroB(ps) { // idle0 idle1 wind cut end cast guard hurt win
-  const P = new Pix(64, 60), Q = { idle0: [0, 0], idle1: [0, 1], wind: [-1, 1], cut: [3, 1], end: [4, 2], cast: [0, 0], guard: [-1, 2], hurt: [-4, 2], win: [0, 0] }[ps], x = 26 + Q[0], y = Q[1], lean = { cut: 2, end: 2, wind: -1, hurt: -2 }[ps] || 0, o = { line: LN };
-  const sword = (hx, hy, a, L = 21) => { const c = Math.cos(a), s = Math.sin(a); P.cap(hx - c * 3, hy - s * 3, hx, hy, 1.1, 1.1, bt, o); P.poly([[hx + c * 3 - s * 1.9, hy + s * 3 + c * 1.9], [hx + c * L - s * 1.5, hy + s * L + c * 1.5], [hx + c * (L + 3.4), hy + s * (L + 3.4)], [hx + c * L + s * 1.5, hy + s * L - c * 1.5], [hx + c * 3 + s * 1.9, hy + s * 3 - c * 1.9]], st, o); P.cap(hx + c * 2.6 - s * 4, hy + s * 2.6 + c * 4, hx + c * 2.6 + s * 4, hy + s * 2.6 - c * 4, 1.1, 1.1, ['#c88a2c', '#f8d060'], o); };
-  const R = { idle0: [x + 11, 40], idle1: [x + 11, 40.6], wind: [x + 15, 27], cut: [x + 13, 33], end: [x + 4, 42], cast: [x + 15, 25], guard: [x + 16, 36], hurt: [x + 13, 40], win: [x + 15, 23] }[ps], A = { idle0: -1.05, idle1: -1, wind: -1.05, cut: -.35, end: 2.75, cast: -1.5, guard: -1.62, hurt: .5, win: -1.4 }[ps], Ls = { cast: [x - 12, 31], cut: [x - 11, 41], guard: [x - 9, 37], hurt: [x - 13, 36] }[ps] || [x - 10.5, 41 + y * .5];
-  // 腿
-  const wide = { cut: 3, end: 3, wind: 2, guard: 2, hurt: 2 }[ps] || 0; for (const s of [-1, 1]) { P.cap(x + s * 3.6, 44 + y, x + s * (4 + wide), 49, 3.1, 2.8, gy, o); P.ell(x + s * (4.4 + wide), 52, 3.9, 3, bt, o); }
-  if (ps === 'end') sword(R[0], R[1], A);
-  // 左手、身體
-  P.cap(x - 6.5 + lean, 34 + y, Ls[0], Ls[1] - 2, 3, 2.6, nv, o); P.ell(Ls[0], Ls[1], 2.4, 2.4, sk, o);
-  P.poly([[x - 7 + lean, 30 + y], [x + 7 + lean, 30 + y], [x + 8.4, 45.5 + y], [x - 8.4, 45.5 + y]], nv, o); P.fill((X, Y) => Y > 44 + y && Y < 45.4 + y && Math.abs(X - x) < 8 ? 0 : null, ['#e0b040']);
-  // 背包
-  P.poly([[x - 5.4 + lean, 32 + y], [x + 5.4 + lean, 32 + y], [x + 5.8, 42.5 + y], [x - 5.8, 42.5 + y]], or, o); P.poly([[x - 5.4 + lean, 32 + y], [x + 5.4 + lean, 32 + y], [x + 4.6 + lean * .6, 36.6 + y], [x - 4.6 + lean * .6, 36.6 + y]], ['#e87838', '#ffa860'], o); P.fill((X, Y) => Math.abs(X - x - lean * .5) < 1.1 && Y > 35.5 + y && Y < 38 + y ? 0 : null, ['#f8d060']);
-  // 右手
-  P.cap(x + 6.5 + lean, 34 + y, R[0], R[1], 3, 2.6, nv, o); if (ps !== 'end') sword(R[0], R[1], A); P.ell(R[0], R[1], 2.5, 2.5, sk, o);
-  // 頭：後腦勺＋翹髮
-  const hx = x + lean * 1.6, hy = 18 + y; for (const s of [-1, 1]) P.ell(hx + s * 12.4, hy + 5, 2.2, 2.8, sk, o);
-  for (const [a, b, c, d, e, f] of [[-7, -8, -14, -10, -10, -2], [8, -8, 14.4, -9, 11, -2], [-2, -11, -4.6, -17, 3, -12], [2, -11, 7.6, -15.4, 7, -9], [-11, 0, -15.4, 3.4, -10.6, 6], [11, 0, 15.6, 3, 10.6, 6]]) P.poly([[hx + a, hy + b], [hx + c, hy + d], [hx + e, hy + f]], hr, { ...o, b: .2 });
-  P.ell(hx, hy, 12.8, 12.4, hr, o); for (const [a, w] of [[-8, 3], [-3, 3.4], [2.5, 3.4], [7.6, 3]]) P.poly([[hx + a - w, hy + 7], [hx + a + w, hy + 7], [hx + a + .5, hy + 14.6]], [hr[0], hr[1]], { b: -.1 });
-  for (const [a, b, c, d] of [[-9, 0, -7, 8], [-3.5, 1, -3, 9.4], [3, 2, 3.4, 10], [8.6, -1, 7.6, 8]]) P.cap(hx + a, hy + b, hx + c, hy + d, .45, .6, [hr[0]]); P.poly([[hx - 6, hy - 8], [hx - 1, hy - 9.6], [hx + 1, hy - 7.4], [hx - 4, hy - 5.4], [hx - 8, hy - 2.6]], [hr[3]]); P.fill((X, Y) => { const u = X - hx - 1, v = Y - hy + 1; const d = Math.hypot(u, v * 1.2); return d > 4 && d < 5 && u > -1 && v > 0 ? 0 : null; }, [hr[1]]);
-  return P.outline(LN);
-}
-module.exports = { person, LOOK, heroB };
+module.exports = { person, LOOK };

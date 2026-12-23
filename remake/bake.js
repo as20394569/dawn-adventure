@@ -6,8 +6,8 @@ const ns = (x, y) => { const a = Math.floor(x), b = Math.floor(y), f = t => t * 
 const strip = (L, w, h) => { const P = new Pix(w * L.length, h); L.forEach((p, i) => P.put(p, i * w, 0)); return P; };
 // 人物：每人 9 格（下、左、上 × 站・跨・跨）
 { const ks = Object.keys(H.LOOK), P = new Pix(16 * 9, 25 * ks.length); ks.forEach((k, j) => ['d', 'l', 'u'].forEach((d, i) => [0, 1, 2].forEach(f => P.put(H.person(H.LOOK[k], d, f), (i * 3 + f) * 16, j * 25)))); save('people', P, { ks }); }
-save('hero', strip(['idle0', 'idle1', 'wind', 'cut', 'end', 'cast', 'guard', 'hurt', 'win'].map(H.heroB), 64, 60));
-for (const k in M) { const L = ['idle0', 'idle1', 'atk', 'hurt'].map(M[k]); save(k, strip(L, L[0].w, L[0].h), { w: L[0].w, h: L[0].h }); }
+{ const h = require('./hero'), L = h.frames(), c = 10, P = new Pix(h.CW * c, h.CH * Math.ceil(L.length / c)); L.forEach((f, i) => P.put(f, i % c * h.CW, (i / c | 0) * h.CH)); save('hero', P, { w: h.CW, h: h.CH, c, ox: h.OX, oy: h.OY, a: h.A }); }
+for (const k in M) { const L = ['idle0', 'idle1', 'wind', 'atk', 'hurt'].concat(k === 'golem' ? ['smash'] : []).map(M[k]); save(k, strip(L, L[0].w, L[0].h), { w: L[0].w, h: L[0].h, c: L.length, ox: L[0].w / 2, oy: L[0].h - 3 }); }
 /* ---------- 場景物件 ---------- */
 const G = ['#2c6a3c', '#40904a', '#5cb858', '#90dc70'], BR = ['#4c2c24', '#7c4c30', '#a87444'], o = { line: LN };
 function tree(v) { const P = new Pix(26, 32), g = v ? ['#2a6048', '#38845a', '#54ac64', '#88d47c'] : G; P.poly([[10, 20], [16, 20], [17, 30], [19, 31], [7, 31], [9, 30]], BR, o); P.ell(6.4, 17, 6, 5.6, g, o); P.ell(19.6, 17, 6, 5.6, g, o); P.ell(13, 20, 8.4, 5.4, g, o); P.ell(13, 10.6, 9.6, 9.4, g, { ...o, cut: [-.6, -.12, .5] }); P.ell(6.8, 16, 5, 4.4, g, { b: .1 }); P.ell(19, 16.4, 5, 4.4, g, { b: -.1 }); P.ell(13, 18.6, 7, 4.6, g, { b: -.05 }); for (const [x, y] of [[7, 6], [10, 4], [14, 8], [5, 13], [10, 13], [18, 11], [16, 17], [9, 19]]) P.map(x, y, ['.hh', 'h..'], { h: g[3] }); for (const [x, y] of [[17, 7], [13, 12], [20, 15], [6, 18], [14, 21]]) P.map(x, y, ['dd.', '..d'], { d: g[0] }); return P; }
